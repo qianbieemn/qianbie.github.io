@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>李白《将进酒》· 情感曲线与深度学习解析</title>
+    <!-- 引入 QRCode.js 用于动态生成二维码 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f7f3e8;
+            background-image: radial-gradient(circle at 10% 20%, rgba(210, 180, 140, 0.1) 2%, transparent 2.5%);
+            background-size: 28px 28px;
+            font-family: 'Segoe UI', '华文楷书', 'Microsoft YaHei', '楷体', 'KaiTi', serif;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1500px;
+            width: 100%;
+            background: #fffef7;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), 0 0 0 1px #e8dccc inset, 0 0 0 2px #fef6e0 inset;
+            border-radius: 32px;
+            padding: 30px 25px;
+            transition: all 0.3s;
+        }
+
+        .two-columns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+
+        /* 左侧诗句区域 */
+        .poem-area {
+            flex: 1.2;
+            min-width: 300px;
+            background: rgba(250, 245, 235, 0.6);
+            border-radius: 28px;
+            padding: 20px 18px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border-left: 6px solid #b87c4f;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .poem-title {
+            font-size: 2.2rem;
+            text-align: center;
+            font-weight: bold;
+            color: #5e3a1f;
+            border-bottom: 2px dashed #d4b48c;
+            display: inline-block;
+            width: 100%;
+            margin-bottom: 20px;
+            letter-spacing: 4px;
+        }
+
+        .poem-lines {
+            list-style: none;
+            font-size: 1.02rem;
+            line-height: 2.0;
+            color: #2c2418;
+            flex: 1;
+            max-height: 450px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+
+        .poem-lines li {
+            padding: 6px 8px;
+            margin: 4px 0;
+            cursor: pointer;
+            border-radius: 30px;
+            transition: all 0.2s ease;
+            display: inline-block;
+            width: 100%;
+            font-weight: 500;
+        }
+
+        .poem-lines li:hover {
+            background: #ede0c8;
+            transform: translateX(6px);
+        }
+
+        .poem-lines .active-line {
+            background: #e2c7a1;
+            color: #3e2a1a;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-left: 4px solid #b45f2b;
+            font-weight: bold;
+        }
+
+        /* 赏析区域 - 增强版 */
+        .appreciation-box {
+            margin-top: 20px;
+            background: #faf1e2;
+            border-radius: 28px;
+            padding: 18px 22px;
+            border-left: 5px solid #b87c4f;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .appreciation-label {
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            color: #b87c4f;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-bottom: 1px dashed #d4b48c;
+            padding-bottom: 5px;
+        }
+        .appreciation-text {
+            font-size: 0.92rem;
+            line-height: 1.6;
+            color: #3e2a1a;
+            text-align: justify;
+        }
+        .appreciation-text strong {
+            color: #b45f2b;
+        }
+        .empty-appreciation {
+            color: #b99e78;
+            font-style: italic;
+        }
+        .detail-section {
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px dotted #e2cca8;
+        }
+        .detail-item {
+            font-size: 0.85rem;
+            margin: 6px 0;
+            line-height: 1.4;
+        }
+        .badge {
+            display: inline-block;
+            background: #dccaa8;
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 0.7rem;
+            margin-right: 8px;
+            color: #4a3720;
+        }
+
+        /* 右侧图表区 */
+        .chart-area {
+            flex: 1;
+            min-width: 360px;
+            background: #fef9ef;
+            border-radius: 24px;
+            padding: 20px 15px 10px 15px;
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.05);
+        }
+
+        .chart-header {
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #7a4a2a;
+            margin-bottom: 10px;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: #fffbf0;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            height: auto;
+            cursor: pointer;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 18px 0 12px;
+        }
+
+        button {
+            background: #d9c2a7;
+            border: none;
+            padding: 8px 24px;
+            font-size: 1rem;
+            font-family: inherit;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #3e2a1a;
+            font-weight: bold;
+            transition: 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        button:hover {
+            background: #c4a67a;
+            transform: scale(0.96);
+            color: white;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: #2c2418e6;
+            color: #faeec2;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            white-space: nowrap;
+            font-family: monospace;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+
+        .qrcode-section {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 2px dotted #d4b48c;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .qrcode-box {
+            background: white;
+            padding: 12px;
+            border-radius: 24px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.1);
+            display: inline-block;
+            text-align: center;
+        }
+
+        .qrcode-caption {
+            margin-top: 12px;
+            font-size: 0.9rem;
+            color: #7a5a3a;
+            background: #ede0cd;
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 40px;
+        }
+
+        .notice {
+            font-size: 0.75rem;
+            color: #aa8a62;
+            margin-top: 12px;
+            text-align: center;
+        }
+
+        @media (max-width: 800px) {
+            .poem-lines li { font-size: 0.85rem; }
+            .poem-title { font-size: 1.6rem; }
+            .container { padding: 16px; }
+            .appreciation-text { font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="two-columns">
+        <!-- 左侧诗句 + 深度解析区 -->
+        <div class="poem-area">
+            <div class="poem-title">🍷 将进酒 · 李白 🍂</div>
+            <ul class="poem-lines" id="poemList">
+                <li data-index="0">君不见黄河之水天上来，奔流到海不复回</li>
+                <li data-index="1">君不见高堂明镜悲白发，朝如青丝暮成雪</li>
+                <li data-index="2">人生得意须尽欢，莫使金樽空对月</li>
+                <li data-index="3">天生我材必有用，千金散尽还复来</li>
+                <li data-index="4">烹羊宰牛且为乐，会须一饮三百杯</li>
+                <li data-index="5">岑夫子，丹丘生，将进酒，杯莫停</li>
+                <li data-index="6">与君歌一曲，请君为我倾耳听</li>
+                <li data-index="7">钟鼓馔玉不足贵，但愿长醉不愿醒</li>
+                <li data-index="8">古来圣贤皆寂寞，惟有饮者留其名</li>
+                <li data-index="9">陈王昔时宴平乐，斗酒十千恣欢谑</li>
+                <li data-index="10">主人何为言少钱，径须沽取对君酌</li>
+                <li data-index="11">五花马，千金裘，呼儿将出换美酒</li>
+                <li data-index="12">与尔同销万古愁</li>
+            </ul>
+
+            <!-- 解析区域（增强版） -->
+            <div class="appreciation-box" id="appreciationBox">
+                <div class="appreciation-label">
+                    📖 句意赏析 & 语文知识点
+                </div>
+                <div class="appreciation-text" id="appreciationText">
+                    点击任意诗句或曲线上的点，查看该句的情感解析、通假字、词类活用、修辞手法等。
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧曲线 -->
+        <div class="chart-area">
+            <div class="chart-header">📈 情感跌宕 · 曲线如歌</div>
+            <canvas id="emotionCanvas" width="600" height="320" style="width:100%; height:auto; max-width:600px; aspect-ratio:600/320"></canvas>
+            <div class="controls">
+                <button id="playBtn">▶ 逐句共鸣</button>
+                <button id="resetBtn">🔄 重置高亮</button>
+            </div>
+            <div style="font-size:0.7rem; text-align:center; margin-top:5px; color:#b87c4f;">✨ 点击诗句或曲线上圆点，查看详细解析 ✨</div>
+        </div>
+    </div>
+
+    <!-- 二维码区域 -->
+    <div class="qrcode-section">
+        <div class="qrcode-box" id="qrcodeContainer"></div>
+        <div class="qrcode-caption">📱 扫码体验《将进酒》情感曲线 + 深度学习解析</div>
+        <div class="notice">※ 将本页面部署至公网（如Netlify Drop），二维码自动指向线上地址，截图放入微课视频。</div>
+    </div>
+    <div class="notice" style="margin-top:10px;">
+        📌 部署方法：将本文件上传到 <strong>Netlify Drop</strong> 或 <strong>GitHub Pages</strong>，获取链接后刷新本页二维码即可。
+    </div>
+</div>
+
+<script>
+    // ----- 情感强度数据
+    const emotionValues = [4, -3, 3, 5, 4, 2, 1, -2, 0, 3, 2, 3, -1];
+    
+    // ----- 每句对应的深度解析（包含情感、通假字、词类活用、修辞、重点字词）
+    const appreciationDetails = [
+        { // 0
+            emotion: "以黄河奔涌入海起兴，气势磅礴，抒发时光易逝的感慨，情感激昂向上。",
+            knowledge: "📌 修辞：夸张、起兴。“天上来”极言黄河源头之高。📌 字词：“复回”即“返回”。"
+        },
+        { // 1
+            emotion: "悲叹人生短暂，朝暮之间青丝成雪，由壮阔转向低回，透露出深沉的失意与无奈。",
+            knowledge: "📌 修辞：对比、夸张。“朝如青丝暮成雪”极言时间流逝之快。📌 字词：“高堂”指厅堂或父母；“悲白发”为动用法（为白发而悲）。"
+        },
+        { // 2
+            emotion: "既然人生苦短，不如尽情欢乐，莫让金杯空对明月。这是李白式的放达与自我宽慰。",
+            knowledge: "📌 通假字：无。📌 字词：“得意”指心情舒畅；“须”意为应当；“金樽”代指美酒。📌 修辞：借代（金樽代酒）。"
+        },
+        { // 3
+            emotion: "最豪迈的宣言！相信自己生来必有大用，即使千金散尽也能重新获得，情感升至巅峰。",
+            knowledge: "📌 字词：“材”通“才”，才能（一说无通假，本字即材）。📌 词类活用：“千金”名词作状语（用千金）。📌 名句：体现李白高度的自信。"
+        },
+        { // 4
+            emotion: "烹羊宰牛，痛饮三百杯，将宴饮之乐推向极致，洋溢着盛唐的豪迈与不羁。",
+            knowledge: "📌 字词：“且”意为暂且；“会须”意为应当、定要。📌 修辞：夸张（三百杯虚指极多）。"
+        },
+        { // 5
+            emotion: "直呼友人，频频劝酒，节奏加快，表现出酒兴正酣、物我两忘的狂放姿态。",
+            knowledge: "📌 通假字：无。📌 字词：“将进酒”即“请喝酒”，“将”（qiāng）意为请、愿。📌 句式：祈使句。"
+        },
+        { // 6
+            emotion: "为友人高歌一曲，请他们侧耳倾听，由饮酒转入抒怀，情绪稍缓但依然真挚。",
+            knowledge: "📌 字词：“倾耳听”表示仔细聆听。📌 句式：请君为我... 为（wèi），介词。"
+        },
+        { // 7
+            emotion: "蔑视权贵，宁肯长醉不醒，流露出对现实政治的失望与愤激，情感转为低沉。",
+            knowledge: "📌 字词：“钟鼓馔玉”代指权贵人家的奢华生活（借代）。“不足贵”不值得羡慕。📌 通假：无。"
+        },
+        { // 8
+            emotion: "自古圣贤都寂寞，只有善饮者留下美名。这是借酒浇愁、自我排遣的无奈之语。",
+            knowledge: "📌 字词：“寂寞”指不为后世所知。“饮者”指喝酒的人。📌 对比：圣贤与饮者对比。"
+        },
+        { // 9
+            emotion: "以曹植宴平乐为例，表明自己也要像陈王那样纵情诗酒，暗含怀才不遇的悲凉。",
+            knowledge: "📌 用典：陈王曹植，《名都篇》“归来宴平乐，美酒斗十千”。📌 字词：“恣”意为放纵；“谑”意为欢乐。"
+        },
+        { // 10
+            emotion: "反客为主，豪爽地让主人只管买酒来，尽显李白的洒脱与不羁。",
+            knowledge: "📌 字词：“何为”即“为何”；“径须”意为直接、只管；“沽取”买酒。📌 句式：反问句“主人何为言少钱”。"
+        },
+        { // 11
+            emotion: "五花马、千金裘都拿来换美酒，物质财富在狂饮面前一文不值，情感再度高昂。",
+            knowledge: "📌 字词：“将出”意为拿出；“换美酒”宾语前置（美酒被换）。📌 修辞：借代（五花马、千金裘代指珍贵之物）。"
+        },
+        { // 12
+            emotion: "最后一句点出主旨：与尔同销万古愁。看似旷达，实则深藏无法排解的万古忧愁，余韵悠长。",
+            knowledge: "📌 字词：“尔”指你们（岑夫子、丹丘生）；“销”通“消”，消除。“万古愁”指自古以来绵延不绝的愁绪。📌 主旨句。"
+        }
+    ];
+
+    const totalPoints = emotionValues.length;
+    const canvasWidth = 600, canvasHeight = 320;
+    let canvas = document.getElementById('emotionCanvas');
+    let ctx = canvas.getContext('2d');
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+
+    let pointsX = [], pointsY = [];
+    let currentActive = -1;
+    let autoPlayInterval = null;
+    let isPlaying = false;
+
+    const minVal = -5, maxVal = 5;
+    const yTopMargin = 40, yBottomMargin = canvasHeight - 40;
+    function valToY(val) {
+        let t = (val - minVal) / (maxVal - minVal);
+        return yBottomMargin - t * (yBottomMargin - yTopMargin);
+    }
+
+    function drawCurve(highlightIndex = -1) {
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        ctx.fillStyle = "#fffbf0";
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        ctx.save();
+        ctx.strokeStyle = "#e2d5b6";
+        ctx.lineWidth = 0.6;
+        for (let i = -5; i <= 5; i++) {
+            let y = valToY(i);
+            ctx.beginPath();
+            ctx.moveTo(30, y);
+            ctx.lineTo(canvasWidth-20, y);
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(30, yTopMargin-5);
+        ctx.lineTo(30, yBottomMargin+5);
+        ctx.lineTo(canvasWidth-15, yBottomMargin+5);
+        ctx.strokeStyle = "#a77b44";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.font = "12px '楷体','Segoe UI'";
+        ctx.fillStyle = "#8b6946";
+        ctx.fillText("情感强度", 10, 40);
+        ctx.fillText("诗句顺序 →", canvasWidth-70, yBottomMargin+15);
+        
+        const step = (canvasWidth - 70) / (totalPoints - 1);
+        const startX = 45;
+        pointsX = []; pointsY = [];
+        for (let i = 0; i < totalPoints; i++) {
+            let x = startX + i * step;
+            let y = valToY(emotionValues[i]);
+            pointsX.push(x);
+            pointsY.push(y);
+        }
+        
+        ctx.beginPath();
+        ctx.moveTo(pointsX[0], pointsY[0]);
+        for (let i = 1; i < totalPoints; i++) ctx.lineTo(pointsX[i], pointsY[i]);
+        ctx.strokeStyle = "#3c2a1f";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        
+        for (let i = 0; i < totalPoints; i++) {
+            ctx.beginPath();
+            let radius = (highlightIndex === i) ? 7 : 4.5;
+            ctx.fillStyle = (highlightIndex === i) ? "#c23b22" : "#b45f2b";
+            ctx.arc(pointsX[i], pointsY[i], radius, 0, 2 * Math.PI);
+            ctx.fill();
+            if(highlightIndex === i){
+                ctx.fillStyle = "#f9e0a0";
+                ctx.font = "bold 10px '楷体'";
+                ctx.fillText("●", pointsX[i]-2, pointsY[i]-8);
+            }
+        }
+        ctx.font = "10px '楷体'";
+        ctx.fillStyle = "#8f6e42";
+        for(let i=0;i<totalPoints;i+=2) ctx.fillText(emotionValues[i], pointsX[i]-8, pointsY[i]-6);
+        ctx.restore();
+    }
+
+    // 更新解析区域（整合情感 + 知识点）
+    function updateAppreciation(index) {
+        const appreciationDiv = document.getElementById('appreciationText');
+        if (index >= 0 && index < appreciationDetails.length) {
+            const item = appreciationDetails[index];
+            const fullText = document.querySelectorAll('.poem-lines li')[index]?.innerText || '';
+            appreciationDiv.innerHTML = `
+                <strong>「${fullText}」</strong><br>
+                <span class="badge">🎭 情感解析</span> ${item.emotion}<br>
+                <div class="detail-section">
+                    <span class="badge">📚 字词/通假/修辞</span><br>
+                    <div class="detail-item">${item.knowledge}</div>
+                </div>
+            `;
+        } else {
+            appreciationDiv.innerHTML = '点击任意诗句或曲线上的点，查看该句的情感解析、通假字、词类活用、修辞手法等。';
+        }
+    }
+
+    function highlightLine(index) {
+        const items = document.querySelectorAll('.poem-lines li');
+        items.forEach((li, idx) => {
+            if (idx === index) li.classList.add('active-line');
+            else li.classList.remove('active-line');
+        });
+        currentActive = index;
+        drawCurve(index);
+        updateAppreciation(index);
+        if(index >=0 && index < emotionValues.length){
+            let val = emotionValues[index];
+            let desc = val>0 ? '高昂' : (val<0 ? '低沉' : '平缓');
+            showTempTip(pointsX[index], pointsY[index], `情感值: ${val}  ${desc}`);
+        }
+    }
+    
+    let tipTimeout;
+    function showTempTip(x, y, text){
+        let existingTip = document.querySelector('.tooltip');
+        if(existingTip) existingTip.remove();
+        let tip = document.createElement('div');
+        tip.className = 'tooltip';
+        tip.innerText = text;
+        document.body.appendChild(tip);
+        tip.style.left = (x + canvas.getBoundingClientRect().left + 10) + 'px';
+        tip.style.top = (y + canvas.getBoundingClientRect().top - 30) + 'px';
+        if(tipTimeout) clearTimeout(tipTimeout);
+        tipTimeout = setTimeout(()=>{ if(tip) tip.remove(); }, 1800);
+    }
+
+    canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let mouseX = (e.clientX - rect.left) * scaleX;
+        let mouseY = (e.clientY - rect.top) * scaleY;
+        let minDist = 25;
+        let nearest = -1;
+        for(let i=0; i<pointsX.length; i++){
+            let dx = pointsX[i] - mouseX;
+            let dy = pointsY[i] - mouseY;
+            let dist = Math.sqrt(dx*dx+dy*dy);
+            if(dist < minDist){ minDist = dist; nearest = i; }
+        }
+        if(nearest !== -1){
+            highlightLine(nearest);
+            document.querySelectorAll('.poem-lines li')[nearest]?.scrollIntoView({behavior:'smooth', block:'center'});
+        }
+    });
+
+    const poemItems = document.querySelectorAll('.poem-lines li');
+    poemItems.forEach((item, idx) => {
+        item.addEventListener('click', () => {
+            if(autoPlayInterval) stopAutoPlay();
+            highlightLine(idx);
+        });
+    });
+
+    function startAutoPlay(){
+        if(autoPlayInterval) clearInterval(autoPlayInterval);
+        let currentIdx = 0;
+        highlightLine(0);
+        autoPlayInterval = setInterval(() => {
+            currentIdx = (currentIdx + 1) % totalPoints;
+            highlightLine(currentIdx);
+            if(currentIdx === totalPoints-1) stopAutoPlay();
+        }, 2400);
+        isPlaying = true;
+        document.getElementById('playBtn').innerText = '⏸ 暂停';
+    }
+    function stopAutoPlay(){
+        if(autoPlayInterval){ clearInterval(autoPlayInterval); autoPlayInterval = null; }
+        isPlaying = false;
+        document.getElementById('playBtn').innerText = '▶ 逐句共鸣';
+    }
+    function resetHighlight(){
+        if(autoPlayInterval) stopAutoPlay();
+        highlightLine(-1);
+        document.querySelectorAll('.poem-lines li').forEach(li=>li.classList.remove('active-line'));
+        currentActive = -1;
+        drawCurve(-1);
+        updateAppreciation(-1);
+    }
+    document.getElementById('playBtn').addEventListener('click', ()=>{ if(isPlaying) stopAutoPlay(); else startAutoPlay(); });
+    document.getElementById('resetBtn').addEventListener('click', resetHighlight);
+    
+    drawCurve(-1);
+    updateAppreciation(-1);
+
+    // 二维码生成
+    function generateQRCodeForCurrentURL() {
+        let currentUrl = window.location.href;
+        if (currentUrl.startsWith('file://')) {
+            document.getElementById('qrcodeContainer').innerHTML = `<div style="padding:20px; background:#f3ede2; border-radius:20px; text-align:center; color:#a5532b;">⚠️ 本地文件无法生成有效二维码<br>请部署到服务器后刷新页面。</div>`;
+            return;
+        }
+        let container = document.getElementById('qrcodeContainer');
+        container.innerHTML = "";
+        new QRCode(container, {
+            text: currentUrl,
+            width: 180,
+            height: 180,
+            colorDark: "#3c2a1f",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+        });
+        let info = document.createElement('div');
+        info.style.fontSize = "11px";
+        info.style.marginTop = "8px";
+        info.style.color = "#b97f4b";
+        info.innerText = "✅ 当前页面二维码 (右键保存)";
+        container.appendChild(info);
+    }
+    window.addEventListener('load', generateQRCodeForCurrentURL);
+</script>
+</body>
+</html>
